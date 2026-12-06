@@ -1,5 +1,5 @@
-# A pushed tag like v0.2.0 builds the desktop app for macOS, Windows and Linux and attaches it to the GitHub release,
-# together with the files the app's own update needs on Windows and Linux.
+# A pushed tag like v0.2.0 builds the desktop app for macOS, Windows and Linux (only with "linux" under "build" in
+# package.json) and attaches it to the GitHub release, together with the files the app's own update needs on Windows and Linux.
 # The build (npm ci runs the install scripts of every dependency) may only read the repository; only the last job,
 # which runs no code of the project or its dependencies, may write the release. Actions are pinned to a commit,
 # so a moved tag cannot change what runs here; the version behind # is the one the commit had when pinned.
@@ -13,16 +13,30 @@ permissions:
   contents: read
 
 jobs:
+  # which systems to build for; reads package.json only, runs no code of the project
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+      - id: targets
+        run: |
+          node -e '
+            const linux = !!JSON.parse(require("fs").readFileSync("package.json", "utf8")).build?.linux;
+            const t = [{ os: "macos-latest", target: "--mac" }, { os: "windows-latest", target: "--win" }];
+            if (linux) t.push({ os: "ubuntu-latest", target: "--linux" });
+            console.log("matrix=" + JSON.stringify({ include: t }));
+          ' >> "$GITHUB_OUTPUT"
+
   build:
+    needs: targets
     strategy:
-      matrix:
-        include:
-          - os: macos-latest
-            target: --mac
-          - os: windows-latest
-            target: --win
-          - os: ubuntu-latest
-            target: --linux
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -33,7 +47,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      # on all three systems, so a test that only fails on Windows or Linux stops the release
+      # on every system, so a test that only fails on Windows or Linux stops the release
       - run: npm test
       - run: npm run build
       # macOS: ad-hoc signature (mac.identity "-" in package.json), no Apple certificate; Windows and Linux: unsigned

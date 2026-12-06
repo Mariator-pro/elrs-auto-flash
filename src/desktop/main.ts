@@ -166,7 +166,7 @@ async function start(): Promise<void> {
     return;
   }
   // only the installed app updates itself, not a start from the source folder
-  const updates = app.isPackaged ? appUpdates() : undefined;
+  const updates = app.isPackaged ? appUpdates('https://github.com/Mariator-pro/elrs-auto-flash/releases') : undefined;
   server = await startServer({
     paths: p,
     port: 0,

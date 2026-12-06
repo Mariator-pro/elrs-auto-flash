@@ -70,13 +70,14 @@ export function NavItem(props: {
   const look = active ? 'bg-zinc-800 text-white' : 'text-zinc-300 hover:bg-zinc-800/60 hover:text-white';
   return (
     <Tooltip isDisabled={!collapsed} delay={300} closeDelay={0}>
-      {/* a HeroUI button, as the tooltip needs a trigger that handles presses; the classes replace its own look */}
+      {/* a HeroUI button, as the tooltip needs a trigger that handles presses; the classes replace its own look;
+          shrink-0: in a low window the sidebar scrolls instead of squeezing an entry outside a group */}
       <Button
         variant="ghost"
         onPress={onPress}
         aria-current={active ? 'page' : undefined}
         aria-label={collapsed ? (name ?? (typeof label === 'string' ? label : undefined)) : undefined}
-        className={`h-auto w-full min-w-0 justify-start gap-2.5 overflow-hidden rounded-xl py-2.5 text-left text-base font-normal transition-[padding,background-color,color] duration-200 data-[pressed=true]:scale-100 ${collapsed ? 'px-4' : 'px-2.5'} ${look}`}
+        className={`h-auto w-full min-w-0 shrink-0 justify-start gap-2.5 overflow-hidden rounded-xl py-2.5 text-left text-base font-normal transition-[padding,background-color,color] duration-200 data-[pressed=true]:scale-100 ${collapsed ? 'px-4' : 'px-2.5'} ${look}`}
       >
         <span className="relative flex w-7 shrink-0 flex-col items-center">
           {icon}
