@@ -3,7 +3,7 @@
   "productName": "ELRS Auto Flash",
   "desktopName": "elrs-auto-flash.desktop",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Find ExpressLRS receivers and transmitter modules on the home WiFi and keep their firmware up to date",
   "author": "Mariator-pro",
   "license": "MIT",

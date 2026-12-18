@@ -25,6 +25,8 @@ export type MessageCode =
   | 'alreadyCurrent'
   | 'newerThanTarget'
   | 'tooOld'
+  | 'radioFailed'
+  | 'hardwareUndefined'
   | 'ownBuild'
   | 'targetMissing'
   | 'downloadOffline'

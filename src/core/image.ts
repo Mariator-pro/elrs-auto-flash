@@ -38,11 +38,13 @@ export function hasTarget(image: Buffer, target: string): boolean {
   return image.includes(needle);
 }
 
-function block(text: string, size: number, what: string): Buffer {
+// `full`: the text may fill the whole block, as the firmware ends the names itself after their block.
+// Options and layout are JSON read as text ending with 0, so one byte stays free; the ELRS tool would
+// cut longer text short, which breaks the JSON.
+function block(text: string, size: number, what: string, full = false): Buffer {
   const data = Buffer.from(text, 'utf8');
-  // the firmware reads these as text ending with 0, so one byte stays free; the ELRS tool would cut
-  // longer text short, which breaks the JSON
-  if (data.length >= size) throw new AppError(msg('tooLong', { what, size: data.length, max: size - 1 }), 'unsupported');
+  const max = full ? size : size - 1;
+  if (data.length > max) throw new AppError(msg('tooLong', { what, size: data.length, max }), 'unsupported');
   return Buffer.concat([data, Buffer.alloc(size - data.length)]);
 }
 
@@ -59,8 +61,8 @@ export interface ImageParts {
 export function buildImage(firmware: Buffer, parts: ImageParts): Buffer {
   const pieces = [
     firmware.subarray(0, firmwareEnd(firmware)),
-    block(parts.productName, PRODUCT_SIZE, 'product name'),
-    block(parts.luaName, DEVICE_SIZE, 'device name'),
+    block(parts.productName, PRODUCT_SIZE, 'product name', true),
+    block(parts.luaName, DEVICE_SIZE, 'device name', true),
     block(JSON.stringify(parts.options), OPTIONS_SIZE, 'options'),
     parts.hardware ? block(JSON.stringify(parts.hardware), HARDWARE_SIZE, 'hardware layout') : Buffer.alloc(HARDWARE_SIZE),
   ];

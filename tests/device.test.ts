@@ -37,6 +37,16 @@ describe('parseConfig', () => {
     expect(info).toMatchObject({ type: 'tx', version: '4.1.0-RC1', domainLow: 'EU868', domainHigh: 'ISM2G4' });
   });
 
+  it('reads a fault from the short answer a device gives from 4.2 on while its radio chip fails or its layout is missing', () => {
+    const settings = { target: 'UNIFIED_ESP32_2400_RX', version: '4.2.0-RC1', product_name: 'P', 'module-type': 'RX' };
+    expect(parseConfig({ config: { uid: [] }, settings: { ...settings, radio_failed: true, hardware_undefined: false } })).toMatchObject({
+      fault: 'radio',
+      domainHigh: undefined,
+    });
+    expect(parseConfig({ settings: { ...settings, radio_failed: false, hardware_undefined: true } })?.fault).toBe('hardware');
+    expect(parseConfig({ settings: { ...settings, radio_failed: false, reg_domain_high: 'ISM2G4' } })).not.toHaveProperty('fault');
+  });
+
   it('drops control characters from what the device reports', () => {
     const info = parseConfig({
       settings: { target: 'UNIFIED_ESP32_2400_RX', version: '4.1.0', product_name: '\u001b]0;owned\u0007RP4TD\u202e', lua_name: '\u001b[2J', 'module-type': 'rx' },

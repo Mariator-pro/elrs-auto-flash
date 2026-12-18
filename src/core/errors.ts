@@ -15,6 +15,10 @@ export const MESSAGES = {
   alreadyCurrent: (p: MsgParams) => `The device already runs ${p.to}.`,
   newerThanTarget: (p: MsgParams) => `The device runs ${p.version}, newer than ${p.to}. The app never takes a device back to an older version.`,
   tooOld: () => "The device runs a version below ExpressLRS 3.0, which the app doesn't support.",
+  radioFailed: () =>
+    "The device reports that its radio chip doesn't start. In this state it doesn't report its regulatory domain, so the app doesn't update it. Check the device on its web page.",
+  hardwareUndefined: () =>
+    "The device reports that it has no hardware layout. In this state it doesn't report its regulatory domain, so the app doesn't update it. Set up the hardware layout on the device's web page.",
   ownBuild: () => 'The device runs a custom build, which the app updates only when you start the update yourself.',
   targetMissing: (p: MsgParams) => `The firmware file doesn't match the device's target (${p.target}). The app sent nothing.`,
   downloadOffline: () => "Can't reach the ExpressLRS download server. Check your internet connection.",

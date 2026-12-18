@@ -1,10 +1,10 @@
-import { ensureArchive, firmwareFor } from './archive.ts';
-import { readConfig, readHardware, readOptions, uploadFirmware, type DeviceInfo, type FetchFn } from './device.ts';
+import { ensureArchive, firmwareFor, renamedProduct } from './archive.ts';
+import { faultMessage, readConfig, readHardware, readOptions, uploadFirmware, type DeviceInfo, type FetchFn } from './device.ts';
 import { AppError, msg, type MsgCode, type MsgParams } from './errors.ts';
 import { buildImage, hasTarget, uploadFile } from './image.ts';
 import type { Paths } from './paths.ts';
 import { deviceState } from './state.ts';
-import { compareVersions, parseVersion } from './version.ts';
+import { compareVersions, parseVersion, versionTag } from './version.ts';
 
 export interface FlashPlan {
   ip: string;
@@ -42,11 +42,17 @@ export async function prepareFlash(p: Paths, ip: string, to: string, manual: boo
   if (state === 'newer') throw new AppError(msg('newerThanTarget', { version: device.version!, to }));
   if (state === 'unsupported') throw new AppError(msg('tooOld'), 'unsupported');
   if (state === 'custom-build' && !manual) throw new AppError(msg('ownBuild'));
+  // without its regulatory domain and custom layout flag it would get the wrong firmware or layout
+  if (device.fault) throw new AppError(faultMessage(device.fault));
 
   const options = await readOptions(ip, fetchFn);
   const hardware = device.customHardware ? await readHardware(ip, fetchFn) : undefined;
   const zip = await ensureArchive(p, to, fetchFn, deps.onDownload);
-  const files = await firmwareFor(zip, device);
+  const files = await firmwareFor(zip, device).catch(async (e: unknown) => {
+    const renamed = e instanceof AppError && e.code === 'noProduct' ? await renamedFor(p, device, zip, fetchFn, deps.onDownload) : undefined;
+    if (!renamed) throw e;
+    return firmwareFor(zip, { ...device, product: renamed });
+  });
   const image = buildImage(files.firmware, {
     productName: files.product.product_name,
     luaName: files.product.lua_name ?? '',
@@ -73,6 +79,24 @@ export async function prepareFlash(p: Paths, ip: string, to: string, manual: boo
     wifiAfter: wifiAfter(options),
     upload: uploadFile(image, files.esp8285),
   };
+}
+
+// The new name of the device's product when the target version renamed it: the device still reports
+// the old one, which is looked up in the archive of the version it runs. undefined when there is none.
+async function renamedFor(
+  p: Paths,
+  device: DeviceInfo,
+  zip: string,
+  fetchFn: FetchFn,
+  onDownload?: (done: number, total: number) => void,
+): Promise<string | undefined> {
+  const v = parseVersion(device.version);
+  if (!v) return undefined;
+  const own = await ensureArchive(p, versionTag(v), fetchFn, onDownload).catch((e: unknown) => {
+    if (e instanceof AppError && e.code === 'downloadNoFirmware') return undefined;
+    throw e;
+  });
+  return own && own !== zip ? renamedProduct(own, zip, device.target, device.product) : undefined;
 }
 
 export type FlashResult =

@@ -8,7 +8,7 @@ import { archivePath } from '../src/core/archive.ts';
 import { uploadFirmware } from '../src/core/device.ts';
 import { prepareFlash, runFlash, wifiAfter } from '../src/core/flash.ts';
 import { paths, type Paths } from '../src/core/paths.ts';
-import { fakeDevice, tempDir, testArchive } from './helpers.ts';
+import { fakeDevice, TARGETS, tempDir, testArchive } from './helpers.ts';
 
 const OPTIONS = {
   uid: [199, 1, 2, 3, 4, 5],
@@ -31,7 +31,17 @@ type Answer = 'ok' | 'mismatch' | 'error';
 
 // A receiver on the network: answers /config, /options.json and /hardware.json, takes an upload and
 // afterwards reports `after` as its version, or nothing at all when `after` is undefined.
-async function receiver(opts: { version?: string; product?: string; target?: string; domain?: string; custom?: boolean; answer?: Answer; after?: string; restartMs?: number }) {
+async function receiver(opts: {
+  version?: string;
+  product?: string;
+  target?: string;
+  domain?: string;
+  custom?: boolean;
+  fault?: 'radio_failed' | 'hardware_undefined';
+  answer?: Answer;
+  after?: string;
+  restartMs?: number;
+}) {
   const uploads: Upload[] = [];
   const asked: string[] = [];
   let version = opts.version ?? '4.0.1';
@@ -39,7 +49,23 @@ async function receiver(opts: { version?: string; product?: string; target?: str
   const dev = await fakeDevice(async (req, res) => {
     asked.push(`${req.method} ${req.url}`);
     res.setHeader('Content-Type', 'application/json');
-    if (req.url === '/config' && !gone) {
+    if (req.url === '/config' && !gone && opts.fault) {
+      // from 4.2 on a device with a fault answers without its domain and custom_hardware
+      res.end(
+        JSON.stringify({
+          config: { uid: [] },
+          settings: {
+            product_name: opts.product ?? 'RadioMaster RP4TD True Diversity 2.4GHz RX',
+            lua_name: 'RM RP4TD 2400',
+            target: opts.target ?? 'UNIFIED_ESP32_2400_RX',
+            version,
+            'module-type': 'RX',
+            radio_failed: opts.fault === 'radio_failed',
+            hardware_undefined: opts.fault === 'hardware_undefined',
+          },
+        }),
+      );
+    } else if (req.url === '/config' && !gone) {
       res.end(
         JSON.stringify({
           options: OPTIONS,
@@ -86,11 +112,14 @@ afterEach(async () => {
 // A data folder with the archive of 4.1.0 already downloaded, so nothing goes to the internet.
 async function withArchive(): Promise<Paths> {
   const p = paths(await tempDir());
-  const zip = testArchive();
-  await mkdir(join(p.firmware, '4.1.0'), { recursive: true });
-  await writeFile(archivePath(p, '4.1.0'), zip);
-  await writeFile(join(p.firmware, '4.1.0', 'archive.json'), JSON.stringify({ tag: '4.1.0', commit: 'x', size: zip.length }));
+  await addArchive(p, '4.1.0', testArchive());
   return p;
+}
+
+async function addArchive(p: Paths, tag: string, zip: Buffer): Promise<void> {
+  await mkdir(join(p.firmware, tag), { recursive: true });
+  await writeFile(archivePath(p, tag), zip);
+  await writeFile(join(p.firmware, tag, 'archive.json'), JSON.stringify({ tag, commit: 'x', size: zip.length }));
 }
 
 const noInternet = (async () => {
@@ -151,6 +180,31 @@ describe('prepareFlash', () => {
     await expect(prepareFlash(p, (await receiver({ version: '2.5.2' })).host, '4.1.0', true, f)).rejects.toThrow("doesn't support");
     await expect(prepareFlash(p, (await receiver({ version: 'master' })).host, '4.1.0', false, f)).rejects.toThrow('custom build');
     expect((await prepareFlash(p, (await receiver({ version: 'master' })).host, '4.1.0', true, f)).to).toBe('4.1.0');
+  });
+
+  it('refuses a device that reports a fault, before reading its options', async () => {
+    const p = await withArchive();
+    const f = { fetchFn: local as typeof fetch };
+    const radio = await receiver({ fault: 'radio_failed', domain: 'CE_LBT' });
+    await expect(prepareFlash(p, radio.host, '4.1.0', false, f)).rejects.toThrow("radio chip doesn't start");
+    expect(radio.asked).toEqual(['GET /config']);
+    await expect(prepareFlash(p, (await receiver({ fault: 'hardware_undefined' })).host, '4.1.0', true, f)).rejects.toThrow('no hardware layout');
+  });
+
+  it('finds a product renamed in the target version by its place in the archive of the version the device runs', async () => {
+    const p = await withArchive();
+    const renamed = structuredClone(TARGETS);
+    renamed.radiomaster.rx_2400.rp4td.product_name = 'RadioMaster RP4TD MK2 True Diversity 2.4GHz RX';
+    await addArchive(p, '4.2.0', testArchive(renamed));
+    const f = { fetchFn: local as typeof fetch };
+    const plan = await prepareFlash(p, (await receiver({ version: '4.1.0' })).host, '4.2.0', false, f);
+    expect(plan.productName).toBe('RadioMaster RP4TD MK2 True Diversity 2.4GHz RX');
+    expect(plan.upload.data.includes('RadioMaster RP4TD MK2 True Diversity 2.4GHz RX')).toBe(true);
+    // a product the device's own version doesn't know either, and an own build, stay without firmware
+    await expect(prepareFlash(p, (await receiver({ version: '4.1.0', product: 'Unknown RX' })).host, '4.2.0', false, f)).rejects.toThrow(
+      'no firmware for "Unknown RX"',
+    );
+    await expect(prepareFlash(p, (await receiver({ version: 'master' })).host, '4.2.0', true, f)).rejects.toThrow('no firmware for');
   });
 
   it('sends nothing when the file does not match the device target', async () => {

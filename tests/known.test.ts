@@ -130,6 +130,18 @@ describe('results', () => {
     expect(knownState(d, target('4.1.0'))).toBe('unsupported');
     expect(knownState(d, target('4.1.1'))).toBe('update');
   });
+
+  it('holds back a device while its /config reports a fault; mDNS alone neither sets nor clears it', () => {
+    const list: KnownDevice[] = [];
+    const d = seen(list, dev({ mac: 'A1B2C3D4E5F6', version: '4.2.0-RC1', customHardware: false, fault: 'radio' }), at(0)).device;
+    expect(d.fault).toBe('radio');
+    expect(knownState(d, target('4.2.0'))).toBe('unsupported');
+    seen(list, dev({ mac: 'A1B2C3D4E5F6', version: '4.2.0-RC1', via: ['mdns'] }), at(1));
+    expect(d.fault).toBe('radio');
+    seen(list, dev({ mac: 'A1B2C3D4E5F6', version: '4.2.0-RC1', customHardware: false }), at(2));
+    expect(d.fault).toBeUndefined();
+    expect(knownState(d, target('4.2.0'))).toBe('update');
+  });
 });
 
 describe('devices.json', () => {

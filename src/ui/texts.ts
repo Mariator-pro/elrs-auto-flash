@@ -148,6 +148,8 @@ const en = {
     EU433: '433 MHz EU',
     US433: '433 MHz US',
     US433W: '433 MHz US (wide)',
+    TH920: '920 MHz Thailand',
+    BR915: '915 MHz Brazil',
   } as Record<string, string>,
   remove: 'Remove from list',
   rename: 'Rename',

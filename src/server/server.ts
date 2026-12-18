@@ -4,6 +4,7 @@ import { mkdir, readFile, stat } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { activityFile, activityLines, loadActivity, type NewEntry, type StoredEntry } from '../core/activity.ts';
+import { faultMessage } from '../core/device.ts';
 import { AppError } from '../core/errors.ts';
 import { dismiss, rename, updateKnown, type KnownDevice } from '../core/known.ts';
 import type { Paths } from '../core/paths.ts';
@@ -167,7 +168,7 @@ function deviceView(d: KnownDevice, state: WatchState, online: boolean, step?: D
     notice: d.notice && { kind: d.notice.kind, message: d.notice.message, code: d.notice.code, params: d.notice.params },
     unconfirmedTo: d.unconfirmed?.tag,
     backBy: backBy(d),
-    unsupportedReason: d.unsupported && { message: d.unsupported.reason, code: d.unsupported.code, params: d.unsupported.params },
+    unsupportedReason: d.fault ? faultMessage(d.fault) : d.unsupported && { message: d.unsupported.reason, code: d.unsupported.code, params: d.unsupported.params },
     step,
   };
 }

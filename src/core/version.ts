@@ -15,6 +15,9 @@ export function parseVersion(text: string): Version | undefined {
   return v;
 }
 
+// The release tag of a version: 4.1.0, 4.1.0-RC1 (a 3.x device's commit is left out).
+export const versionTag = (v: Version) => `${v.major}.${v.minor}.${v.patch}${v.rc !== undefined ? `-RC${v.rc}` : ''}`;
+
 // Negative when a is older than b: 4.1.0-RC1 < 4.1.0-RC2 < 4.1.0 < 4.1.1.
 export function compareVersions(a: Version, b: Version): number {
   return (

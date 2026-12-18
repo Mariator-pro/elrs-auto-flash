@@ -143,6 +143,8 @@ export const de: Texts = {
     EU433: '433 MHz EU',
     US433: '433 MHz USA',
     US433W: '433 MHz USA (breit)',
+    TH920: '920 MHz Thailand',
+    BR915: '915 MHz Brasilien',
   },
   remove: 'Aus der Liste entfernen',
   rename: 'Umbenennen',
@@ -281,6 +283,10 @@ export const de: Texts = {
     alreadyCurrent: (p) => `Das Gerät läuft schon mit ${p.to}.`,
     newerThanTarget: (p) => `Das Gerät läuft mit ${p.version}, neuer als ${p.to}. Die App setzt es nie auf eine ältere Version zurück.`,
     tooOld: () => 'Das Gerät läuft mit einer Version unter ExpressLRS 3.0. Die unterstützt die App nicht.',
+    radioFailed: () =>
+      'Das Gerät meldet, dass sein Funkchip nicht startet. So meldet es seine Regulatory Domain nicht, deshalb aktualisiert die App es nicht. Prüfe das Gerät auf seiner Webseite.',
+    hardwareUndefined: () =>
+      'Das Gerät meldet, dass ihm die Hardware-Belegung fehlt. So meldet es seine Regulatory Domain nicht, deshalb aktualisiert die App es nicht. Richte die Hardware-Belegung auf der Webseite des Geräts ein.',
     ownBuild: () => 'Das Gerät läuft mit einem eigenen Build. Den aktualisiert die App nur, wenn du das Update selbst startest.',
     targetMissing: (p) => `Die Firmware-Datei passt nicht zum Target des Geräts (${p.target}). Die App hat nichts gesendet.`,
     downloadOffline: () => 'Der Download-Server von ExpressLRS ist nicht erreichbar. Prüfe die Internetverbindung.',

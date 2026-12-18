@@ -1,4 +1,4 @@
-import type { DeviceType } from './device.ts';
+import type { DeviceFault, DeviceType } from './device.ts';
 import type { Device } from './discovery.ts';
 import { msg, toMsg, type AppError, type Msg } from './errors.ts';
 import { STALE_MS, type FlashResult } from './flash.ts';
@@ -23,6 +23,7 @@ export interface KnownDevice {
   version?: string;
   domainHigh?: string;
   domainLow?: string;
+  fault?: DeviceFault; // reported on its last answer of /config; not updated while it lasts
   lastSeen: string;
   failures?: { tag: string; count: number }; // failed attempts at this target version
   notice?: Msg & { kind: 'mismatch' | 'failed'; at: string }; // no more attempts until dismissed
@@ -104,6 +105,11 @@ export function seen(list: KnownDevice[], d: Device, now = new Date()): { device
   rec.ip = d.ip;
   if (d.mac) rec.mac = d.mac;
   for (const f of FIELDS) if (d[f] !== undefined) (rec as unknown as Record<string, unknown>)[f] = d[f];
+  // only an answer of /config (it always says customHardware) tells whether a fault is gone; mDNS doesn't
+  if (d.customHardware !== undefined) {
+    if (d.fault) rec.fault = d.fault;
+    else delete rec.fault;
+  }
   rec.lastSeen = now.toISOString();
 
   let confirmed: { to: string; result: FlashResult } | undefined;
@@ -176,6 +182,7 @@ export function knownState(d: KnownDevice, target: VersionedRelease | undefined)
   if (d.notice) return d.notice.kind;
   const state = deviceState(d.version, target?.version);
   if (!target || state === 'current' || state === 'newer') return state;
+  if (d.fault) return 'unsupported';
   if (d.unconfirmed?.tag === target.tag) return 'unconfirmed';
   if (d.unsupported?.tag === target.tag) return 'unsupported';
   return state;

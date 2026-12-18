@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { activityFile, activityLines, loadActivity, type NewEntry, type StoredEntry } from '../core/activity.ts';
 import { archivesToKeep, pruneArchives } from '../core/archive.ts';
+import { faultMessage } from '../core/device.ts';
 import { discover, looksBlocked, type Device } from '../core/discovery.ts';
 import { AppError } from '../core/errors.ts';
 import { prepareFlash, runFlash, type FlashPlan, type FlashResult } from '../core/flash.ts';
@@ -117,6 +118,7 @@ function stateLine(d: Partial<KnownDevice>, state: WatchState, t: VersionedRelea
     case 'no-target-version':
       return 'no target version';
     case 'unsupported':
+      if (d.fault) return faultMessage(d.fault).message;
       if (d.unsupported && d.unsupported.tag === t?.tag) return `can't be updated to ${t.tag}: ${d.unsupported.reason}`;
       return d.version ? `not supported: below ExpressLRS ${MIN_MAJOR}.0` : 'not supported: no version reported';
     case 'unconfirmed':

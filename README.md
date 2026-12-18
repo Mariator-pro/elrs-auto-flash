@@ -82,7 +82,7 @@ To join your home network instead of opening its own network ("ExpressLRS RX" or
 
 ### 3. Devices
 
-The Devices page keeps looking for devices and shows each one as a card with its version, the target version and its status: up to date, update available, newer than the target version, custom build or not supported (below ExpressLRS 3.0). Devices found before that are not on the network right now are listed below the others with the time they were last seen; "Remove from list" removes one you no longer own (it is added again when it is found).
+The Devices page keeps looking for devices and shows each one as a card with its version, the target version and its status: up to date, update available, newer than the target version, custom build or not supported (below ExpressLRS 3.0, or the device reports a fault: from ExpressLRS 4.2 on, a radio chip that doesn't start or a missing hardware layout; such a device is never updated, as it doesn't report its regulatory domain then). Devices found before that are not on the network right now are listed below the others with the time they were last seen; "Remove from list" removes one you no longer own (it is added again when it is found).
 
 - **Update**: with auto update off, start each update with "Update to …" on the device. A custom build gets a "Flash … anyway" button, which first asks and says what flashing it can reset.
 - **Names**: devices of the same kind share one name (the one the ELRS Lua script shows, e.g. RM RP4TD 2400). The pencil next to the name gives a device its own name, e.g. "5 inch freestyle"; without one, the last 4 digits of its MAC tell them apart.

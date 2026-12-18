@@ -71,6 +71,15 @@ describe('buildImage', () => {
     }
     expect(() => buildImage(image, { productName: 'P', luaName: 'a lua name longer than 16', options })).toThrow(/device name/);
   });
+
+  it('lets names fill their whole block, as the firmware ends them itself', () => {
+    const { image, end } = espImage(TARGET);
+    const out = buildImage(image, { productName: 'p'.repeat(128), luaName: 'AXIS Thor 2.4GHz', options });
+    expect(out.subarray(end, end + 128).toString()).toBe('p'.repeat(128));
+    expect(out.subarray(end + 128, end + 144).toString()).toBe('AXIS Thor 2.4GHz');
+    expect(out.subarray(end + 144, end + 145).toString()).toBe('{');
+    expect(() => buildImage(image, { productName: 'p'.repeat(129), luaName: 'L', options })).toThrow(/product name \(129 of 128 bytes\)/);
+  });
 });
 
 describe('uploadFile', () => {

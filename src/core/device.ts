@@ -15,7 +15,14 @@ export interface DeviceInfo {
   domainLow?: string; // 900 MHz band, e.g. EU868
   domainHigh?: string; // 2.4 GHz band: CE_LBT or ISM2G4
   customHardware?: boolean; // hardware layout changed by hand in the web page (reported from 4.x on)
+  // A fault the device reports (from 4.2 on): its radio chip does not start or it has no hardware layout.
+  // It then answers without its regulatory domain and custom_hardware, so it must not be flashed.
+  fault?: DeviceFault;
 }
+
+export type DeviceFault = 'radio' | 'hardware';
+
+export const faultMessage = (f: DeviceFault) => msg(f === 'radio' ? 'radioFailed' : 'hardwareUndefined');
 
 // Text from a device as it is shown, kept and printed: without control characters, which in a terminal
 // could move the cursor, change colours or the window title, nor those that turn the direction of text.
@@ -28,7 +35,16 @@ export function parseConfig(json: unknown): DeviceInfo | undefined {
   const s = (json as { settings?: Record<string, unknown> } | null)?.settings;
   if (!s || typeof s !== 'object') return undefined;
   const info = parseIdentity(s);
-  return info && { ...info, domainLow: str(s.reg_domain_low), domainHigh: str(s.reg_domain_high), customHardware: s.custom_hardware === true };
+  const fault: DeviceFault | undefined = s.radio_failed === true ? 'radio' : s.hardware_undefined === true ? 'hardware' : undefined;
+  return (
+    info && {
+      ...info,
+      domainLow: str(s.reg_domain_low),
+      domainHigh: str(s.reg_domain_high),
+      customHardware: s.custom_hardware === true,
+      ...(fault && { fault }),
+    }
+  );
 }
 
 // 3.x answers /config without "settings" and tells who it is on /target, with one domain for its band.
@@ -41,7 +57,7 @@ export function parseTarget(json: unknown): DeviceInfo | undefined {
   return info && { ...info, domainLow: high ? undefined : domain, domainHigh: high ? domain : undefined, customHardware: false };
 }
 
-function parseIdentity(s: Record<string, unknown>): Omit<DeviceInfo, 'domainLow' | 'domainHigh' | 'customHardware'> | undefined {
+function parseIdentity(s: Record<string, unknown>): Omit<DeviceInfo, 'domainLow' | 'domainHigh' | 'customHardware' | 'fault'> | undefined {
   const target = str(s.target);
   const version = str(s.version);
   const product = str(s.product_name);

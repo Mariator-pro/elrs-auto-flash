@@ -143,11 +143,11 @@ export const TARGETS = {
 };
 
 // A firmware archive like the real one, with two targets in both FCC and LBT.
-export function testArchive(): Buffer {
+export function testArchive(targets: object = TARGETS): Buffer {
   const esp32 = espImage('UNIFIED_ESP32_2400_RX').image;
   const esp8285 = espImage('UNIFIED_ESP8285_2400_RX', true).image;
   return makeZip({
-    'firmware/hardware/targets.json': JSON.stringify(TARGETS),
+    'firmware/hardware/targets.json': JSON.stringify(targets),
     'firmware/hardware/RX/Generic 2400 TD.json': JSON.stringify({ serial_rx: 3, led_rgb: 2 }),
     'firmware/hardware/RX/Generic 2400.json': JSON.stringify({ serial_rx: 1 }),
     'firmware/hardware/logo/rm.bin': Buffer.from([9, 8, 7]),

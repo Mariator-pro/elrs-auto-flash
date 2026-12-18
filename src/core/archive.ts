@@ -133,15 +133,17 @@ export interface FirmwareFiles {
   esp8285: boolean;
 }
 
-// The product entry for what a device reports: same firmware (target) and same product name.
-export function findProduct(targets: unknown, target: string, productName: string): Product | undefined {
-  for (const vendor of Object.values((targets ?? {}) as Record<string, unknown>)) {
-    for (const kind of Object.values((vendor ?? {}) as Record<string, unknown>)) {
+// Where the product entry for what a device reports sits in targets.json (vendor, kind, key, e.g.
+// radiomaster, tx_2400, tx16s): same firmware (target) and same product name.
+function productPath(targets: unknown, target: string, productName: string): [string, string, string] | undefined {
+  for (const [v, vendor] of Object.entries((targets ?? {}) as Record<string, unknown>)) {
+    if (typeof vendor !== 'object' || vendor === null) continue;
+    for (const [k, kind] of Object.entries(vendor as Record<string, unknown>)) {
       if (typeof kind !== 'object' || kind === null) continue;
-      for (const product of Object.values(kind as Record<string, unknown>)) {
+      for (const [key, product] of Object.entries(kind as Record<string, unknown>)) {
         const p = product as Partial<Product>;
         if (typeof p?.firmware === 'string' && p.firmware.toUpperCase() === target.toUpperCase() && p.product_name === productName) {
-          return p as Product;
+          return [v, k, key];
         }
       }
     }
@@ -149,12 +151,35 @@ export function findProduct(targets: unknown, target: string, productName: strin
   return undefined;
 }
 
+const at = (targets: unknown, [v, k, key]: [string, string, string]): Partial<Product> | undefined =>
+  (targets as Record<string, Record<string, Record<string, Partial<Product>>>>)?.[v]?.[k]?.[key];
+
+// The product entry for what a device reports: same firmware (target) and same product name.
+export function findProduct(targets: unknown, target: string, productName: string): Product | undefined {
+  const path = productPath(targets, target, productName);
+  return path && (at(targets, path) as Product);
+}
+
+const readTargets = async (zipPath: string): Promise<unknown> => {
+  const file = (await readZipEntries(zipPath, (n) => n === TARGETS_NAME)).get(TARGETS_NAME);
+  if (!file) throw new AppError(msg('archiveNoTargets'), 'download');
+  return JSON.parse(file.toString('utf8'));
+};
+
+// The product's name in a newer archive when it was renamed there (e.g. "TX16S Internal" to "TX16S MK2
+// Internal"): the entry at the same place in targets.json, for the same firmware. undefined otherwise.
+export async function renamedProduct(oldZip: string, newZip: string, target: string, productName: string): Promise<string | undefined> {
+  const path = productPath(await readTargets(oldZip), target, productName);
+  const now = path && at(await readTargets(newZip), path);
+  return now && typeof now.product_name === 'string' && now.product_name !== productName && now.firmware?.toUpperCase() === target.toUpperCase()
+    ? now.product_name
+    : undefined;
+}
+
 // Reads what a flash of this device needs from the archive: the firmware for its target and domain
 // (CE_LBT from LBT/, everything else from FCC/), its product entry, layout and logo.
 export async function firmwareFor(zipPath: string, device: { target: string; product: string; domainHigh?: string }): Promise<FirmwareFiles> {
-  const targetsFile = (await readZipEntries(zipPath, (n) => n === TARGETS_NAME)).get(TARGETS_NAME);
-  if (!targetsFile) throw new AppError(msg('archiveNoTargets'), 'download');
-  const product = findProduct(JSON.parse(targetsFile.toString('utf8')), device.target, device.product);
+  const product = findProduct(await readTargets(zipPath), device.target, device.product);
   if (!product) throw new AppError(msg('noProduct', { product: device.product, target: device.target }), 'unsupported');
   if (!product.upload_methods?.includes('wifi')) throw new AppError(msg('noWifiUpload', { product: device.product }), 'unsupported');
   if (!product.platform.startsWith('esp')) throw new AppError(msg('notEsp', { product: device.product }), 'unsupported');
