@@ -148,6 +148,7 @@ export const de: Texts = {
   },
   remove: 'Aus der Liste entfernen',
   rename: 'Umbenennen',
+  openWebPage: 'Webseite des Geräts öffnen',
   namePlaceholder: 'Name, z. B. 5 Zoll Freestyle',
   save: 'Speichern',
   cancel: 'Abbrechen',

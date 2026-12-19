@@ -84,6 +84,12 @@ export const ArrowIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const ExternalIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 17 17 7M8 7h9v9" />
+  </Svg>
+);
+
 export const PencilIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M12 20h9" />

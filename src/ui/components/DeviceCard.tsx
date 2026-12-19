@@ -4,10 +4,10 @@ import { MAX_NAME, type DeviceView } from '../../server/api.ts';
 import { useBeat } from '../beat.ts';
 import { ago, dateTime, useNow } from '../dates.ts';
 import { message, resultText } from '../format.ts';
-import { macText, shortProduct, title } from '../names.ts';
+import { macText, shortProduct, title, webPage } from '../names.ts';
 import { COLORS } from '../stateColors.ts';
 import { usePrefs } from '../usePrefs.ts';
-import { ArrowIcon, PencilIcon } from './icons.tsx';
+import { ArrowIcon, ExternalIcon, PencilIcon } from './icons.tsx';
 
 // After the expected return, how long it may still take before the card asks you to check the receiver.
 const LATE_MS = 100_000;
@@ -90,8 +90,25 @@ export function DeviceCard(props: {
   const ring = useBeat<HTMLSpanElement>(d.state === 'flashing');
   const kind = d.type === 'tx' ? t.module : d.type === 'rx' ? t.receiver : t.unknownType;
   const newer = target && (d.state === 'update' || d.state === 'queued' || d.state === 'flashing' || d.state === 'unconfirmed');
-  // the technical line: Lua name, address, MAC, regulatory domain in words (the raw value in its tooltip)
-  const address = [d.device, d.ip, d.mac && macText(d.mac)].filter(Boolean).join(' · ');
+  // the technical line: Lua name, address (a link to the device's web page while it can be reached), MAC,
+  // regulatory domain in words (the raw value in its tooltip)
+  const page = webPage(d);
+  const ip = page ? (
+    <a
+      key="ip"
+      href={page}
+      target="_blank"
+      rel="noreferrer"
+      title={t.openWebPage}
+      className="group/ip rounded-sm text-muted underline decoration-dotted underline-offset-2 hover:text-accent hover:decoration-solid focus-visible:text-accent"
+    >
+      {d.ip}
+      <ExternalIcon size={11} className="ml-0.5 hidden align-[-1px] group-hover/ip:inline group-focus-visible/ip:inline" />
+    </a>
+  ) : (
+    d.ip
+  );
+  const address = [d.device, d.ip && ip, d.mac && macText(d.mac)].filter(Boolean).flatMap((x, i) => (i ? [' · ', x] : [x]));
   const domains = d.domain?.split(', ');
   return (
     <Card className={d.online ? 'group' : 'group opacity-70'}>

@@ -153,6 +153,7 @@ const en = {
   } as Record<string, string>,
   remove: 'Remove from list',
   rename: 'Rename',
+  openWebPage: 'Open the device’s web page',
   namePlaceholder: 'Name, e.g. 5 inch freestyle',
   save: 'Save',
   cancel: 'Cancel',

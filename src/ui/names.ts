@@ -9,6 +9,12 @@ export const title = (d: Pick<DeviceView, 'name' | 'product' | 'ip'>) => d.name 
 // A MAC with colons, as it is usually written; anything else as it came.
 export const macText = (mac: string) => (/^[0-9a-f]{12}$/i.test(mac) ? mac.toUpperCase().match(/../g)!.join(':') : mac);
 
+// The device's own web page while it can be reached: on the network and not restarting after an upload.
+export function webPage(d: Pick<DeviceView, 'ip' | 'online' | 'state'>): string | undefined {
+  if (!d.online || d.state === 'flashing' || d.state === 'unconfirmed') return undefined;
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(d.ip) ? `http://${d.ip}/` : undefined;
+}
+
 // How the interface names each device outside its card (activity, notices), by key: the title of its card,
 // with the end of its MAC when another known device has the same title.
 export function deviceNames(devices: DeviceView[]): Map<string, string> {

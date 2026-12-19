@@ -86,6 +86,7 @@ The Devices page keeps looking for devices and shows each one as a card with its
 
 - **Update**: with auto update off, start each update with "Update to …" on the device. A custom build gets a "Flash … anyway" button, which first asks and says what flashing it can reset.
 - **Names**: devices of the same kind share one name (the one the ELRS Lua script shows, e.g. RM RP4TD 2400). The pencil next to the name gives a device its own name, e.g. "5 inch freestyle"; without one, the last 4 digits of its MAC tell them apart.
+- **Web page**: click the IP address on a card to open the device's own web page in your browser (while the device is on the network and not restarting after an update).
 - **Notices**: a device whose firmware did not match its target, or that failed 3 times, shows a notice. Check the device, then click "Allow again" (with auto update on, the update starts again right away). A single attempt that stopped or failed shows on the card until the next one.
 
 After the upload the device restarts and counts as done once it shows up again with the new version. A receiver comes back by itself while the radio stays off. A transmitter module restarts with its WiFi off: turn it on again in the ELRS Lua script to confirm the update.

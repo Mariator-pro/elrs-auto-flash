@@ -19,7 +19,7 @@ import {
 import { paths, writeJson } from '../src/core/paths.ts';
 import { targetRelease } from '../src/core/releases.ts';
 import { deviceLabel, type DeviceView } from '../src/server/api.ts';
-import { deviceNames, macText, shortProduct } from '../src/ui/names.ts';
+import { deviceNames, macText, shortProduct, webPage } from '../src/ui/names.ts';
 import { tempDir } from './helpers.ts';
 
 const RP4TD = 'RadioMaster RP4TD True Diversity 2.4GHz RX';
@@ -201,6 +201,17 @@ describe('devices.json', () => {
     expect(shortProduct(undefined)).toBeUndefined();
     expect(macText('a1b2c3d4e5f6')).toBe('A1:B2:C3:D4:E5:F6');
     expect(macText('A1:B2:C3:D4:E5:F6')).toBe('A1:B2:C3:D4:E5:F6');
+  });
+
+  it('links the web page of a device only while it can be reached', () => {
+    const d = { ip: '192.168.1.20', online: true, state: 'update' } as const;
+    expect(webPage(d)).toBe('http://192.168.1.20/');
+    expect(webPage({ ...d, state: 'queued' })).toBe('http://192.168.1.20/');
+    expect(webPage({ ...d, online: false })).toBeUndefined();
+    expect(webPage({ ...d, state: 'flashing' })).toBeUndefined();
+    expect(webPage({ ...d, state: 'unconfirmed' })).toBeUndefined();
+    expect(webPage({ ...d, ip: '' })).toBeUndefined();
+    expect(webPage({ ...d, ip: 'example.com/x' })).toBeUndefined();
   });
 
   it('finds devices by address, MAC with or without colons, Lua name or product name', () => {

@@ -32,9 +32,14 @@ export function SearchBackground({ look }: { look: SearchLook }) {
     const again = () => ref.current && sync(ref.current);
     window.addEventListener('resize', again);
     window.addEventListener('scroll', again, { passive: true });
+    // the page area changes size without a window resize too: while the sidebar collapses or expands
+    const main = ref.current?.closest('main');
+    const observer = new ResizeObserver(again);
+    if (main) observer.observe(main);
     return () => {
       window.removeEventListener('resize', again);
       window.removeEventListener('scroll', again);
+      observer.disconnect();
     };
   }, []);
   return (
