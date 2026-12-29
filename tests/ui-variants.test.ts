@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import ts from 'typescript';
+import { parseSync } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 // HeroUI draws form controls in the "secondary" variant on a surface (a card, an alert, a field with a surface
@@ -20,29 +20,19 @@ function files(dir: string): string[] {
   );
 }
 
-type Jsx = ts.JsxElement | ts.JsxSelfClosingElement;
-const opening = (n: Jsx) => (ts.isJsxElement(n) ? n.openingElement : n);
-const tag = (n: Jsx) => opening(n).tagName.getText();
-function attr(n: Jsx, name: string): string | undefined {
-  for (const a of opening(n).attributes.properties) {
-    if (!ts.isJsxAttribute(a) || a.name.getText() !== name || !a.initializer) continue;
-    // the literal parts of a string or a template, enough to find a class or a variant
-    return a.initializer.getText().replace(/^[{`'"]+|[}`'"]+$/g, '');
-  }
-  return undefined;
+// A node of the syntax tree (ESTree with JSX), only the fields read here.
+interface Node {
+  type: string;
+  start: number;
+  end: number;
+  [key: string]: unknown;
 }
-const hasAttr = (n: Jsx, name: string) =>
-  opening(n).attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === name);
-const isSurface = (n: Jsx) => SURFACE_TAGS.test(tag(n)) || SURFACE_CLASS.test(attr(n, 'className') ?? '');
-
-function hasSurfaceInside(node: ts.Node): boolean {
-  let found = false;
-  node.forEachChild(function visit(c) {
-    if ((ts.isJsxElement(c) || ts.isJsxSelfClosingElement(c)) && isSurface(c)) found = true;
-    if (!found) c.forEachChild(visit);
-  });
-  return found;
+interface Jsx extends Node {
+  openingElement: { name: Node; attributes: (Node & { name: Node; value: Node | null })[] };
 }
+const isJsx = (n: Node): n is Jsx => n.type === 'JSXElement';
+const isNode = (v: unknown): v is Node => typeof v === 'object' && v !== null && 'type' in v;
+const children = (n: Node): Node[] => Object.values(n).flat().filter(isNode);
 
 interface Finding {
   where: string;
@@ -52,20 +42,35 @@ interface Finding {
 }
 
 function findings(file: string): Finding[] {
-  const src = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const code = readFileSync(file, 'utf8');
+  const { program, errors } = parseSync(file, code);
+  if (errors.length) throw new Error(`${file}: ${errors[0]!.message}`);
+  const text = (n: Node) => code.slice(n.start, n.end);
+  const tag = (n: Jsx) => text(n.openingElement.name);
+  const attrNode = (n: Jsx, name: string) =>
+    n.openingElement.attributes.find((a) => a.type === 'JSXAttribute' && text(a.name) === name);
+  // the literal parts of a string or a template, enough to find a class or a variant
+  const attr = (n: Jsx, name: string) => {
+    const value = attrNode(n, name)?.value;
+    return value ? text(value).replace(/^[{`'"]+|[}`'"]+$/g, '') : undefined;
+  };
+  const isSurface = (n: Jsx) => SURFACE_TAGS.test(tag(n)) || SURFACE_CLASS.test(attr(n, 'className') ?? '');
+  const hasSurfaceInside = (n: Node): boolean =>
+    children(n).some((c) => (isJsx(c) && isSurface(c)) || hasSurfaceInside(c));
+
   const out: Finding[] = [];
-  const walk = (node: ts.Node, ancestors: Jsx[]) => {
-    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
-      if (CONTROLS.has(tag(node)) && !hasAttr(node, 'data-on-map')) {
+  const walk = (node: Node, ancestors: Jsx[]) => {
+    if (isJsx(node)) {
+      if (CONTROLS.has(tag(node)) && !attrNode(node, 'data-on-map')) {
         const surface = ancestors.some(isSurface) || hasSurfaceInside(node);
-        const line = src.getLineAndCharacterOfPosition(node.getStart()).line + 1;
+        const line = code.slice(0, node.start).split('\n').length;
         out.push({ where: `${relative(UI, file)}:${line}`, control: tag(node), surface, variant: attr(node, 'variant') });
       }
       ancestors = [...ancestors, node];
     }
-    node.forEachChild((c) => walk(c, ancestors));
+    for (const c of children(node)) walk(c, ancestors);
   };
-  walk(src, []);
+  walk(program as unknown as Node, []);
   return out;
 }
 
