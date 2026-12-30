@@ -175,6 +175,9 @@ export const TOKEN_HEADER = 'x-elrs-auto-flash-token';
 export const TOKEN_HASH = 'token';
 export const TOKEN_META = 'elrs-auto-flash-token';
 
+// In the address the desktop app opens its window at: the page plays the start animation.
+export const INTRO_PARAM = 'intro';
+
 // Language, theme and the animation behind the devices, kept by the server: the port changes with every
 // start, and the browser keeps what a page stores per port, so it would forget them.
 export const SEARCH_LOOKS = ['scan', 'waves', 'radar', 'off'] as const;
